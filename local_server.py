@@ -1,4 +1,5 @@
 """Serve one studio on a system-assigned loopback port."""
+import os
 import re
 import socket
 import uvicorn
@@ -8,6 +9,24 @@ from fastapi.responses import Response
 
 MAX_VIDEO_BYTES = 512 * 1024 * 1024
 CHUNK = 1024 * 1024
+TRUSTED_HOSTS = "CREATOR_OS_TRUSTED_HOSTS"
+
+
+def trusted_hosts(value):
+    """Read exact DNS names, with an optional port, from a comma-separated setting."""
+    hosts = set()
+    for entry in filter(None, (part.strip().lower() for part in value.split(","))):
+        name, _, port = entry.partition(":")
+        labels = name.split(".")
+        if (
+            len(labels) < 2
+            or not all(re.fullmatch(r"[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?", label) for label in labels)
+            or labels[-1].isdigit()
+            or (":" in entry and not (re.fullmatch(r"[0-9]{1,5}", port) and 0 < int(port) < 65536))
+        ):
+            raise ValueError(f"{TRUSTED_HOSTS} takes exact DNS names such as studio.example.ts.net, not {entry!r}")
+        hosts.add(entry)
+    return frozenset(hosts)
 
 
 def copy_video(source, output):
@@ -62,15 +81,21 @@ class BodyLimit:
 
 def local_only(app):
     app.add_middleware(BodyLimit)
+    trusted = trusted_hosts(os.environ.get(TRUSTED_HOSTS, ""))
 
     @app.middleware("http")
     async def check_request(request, call_next):
         host = request.headers.get("host", "")
         address = request.scope.get("server")
         origin = request.headers.get("origin")
-        if not address or host != f"127.0.0.1:{address[1]}":
+        if address and host == f"127.0.0.1:{address[1]}":
+            expected = f"http://{host}"
+        elif host.lower() in trusted and "tailscale-funnel-request" not in request.headers:
+            # Only an HTTPS proxy may use a trusted name. Tailscale marks public Funnel traffic.
+            expected = f"https://{host.lower()}"
+        else:
             return Response(status_code=403)
-        if origin and origin != f"http://{host}":
+        if origin and origin != expected:
             return Response(status_code=403)
         if request.headers.get("sec-fetch-site", "none") not in ("none", "same-origin"):
             return Response(status_code=403)

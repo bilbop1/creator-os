@@ -153,7 +153,7 @@ export default function App() {
     await apiRequest(`/api/items/${encodeURIComponent(itemId)}/approve`, { method: "POST" });
     await loadDashboard(creatorId);
     setDrawerOpen(false);
-    toast.success("Marked approved — moved into Shoot Now", {
+    toast.success("Marked approved, moved into Shoot Now", {
       action: {
         label: "Undo",
         onClick: async () => {
@@ -174,7 +174,7 @@ export default function App() {
     await loadDashboard(creatorId);
     setDrawerOpen(false);
     setLane("SHOOT_NOW");
-    toast.success("Setup unlocked — moved into Shoot Now");
+    toast.success("Setup unlocked, moved into Shoot Now");
   };
 
   const startBatch = (items: ShootItem[]) => {
@@ -395,7 +395,7 @@ export default function App() {
                 </select>
               </label>)}
             {items.flatMap(i=>i.takes.map((t,index)=><a className="block underline" key={t.id} href={t.media_url} download>{i.title} / Save take {index+1}</a>))}
-            {/* BATCH 1: AT DESK — Full item title NEVER truncates! */}
+            {/* BATCH 1: AT DESK: Full item title NEVER truncates! */}
             {shootDesk.length > 0 && (
               <section className="space-y-2.5" data-testid="lane-shoot-desk">
                 <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">

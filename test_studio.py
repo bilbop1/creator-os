@@ -1,4 +1,5 @@
 from datetime import date, timedelta
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 import pytest
 import subprocess
@@ -146,3 +147,65 @@ def test_brief_text_limits(client):
     assert client.post("/api/items", json={**brief, "hook": "a" * 501}).status_code == 422
     key = client.post("/api/items", json=brief).json()["item"]["id"]
     assert client.patch("/api/items/" + key, json={"caption_and_tags": "a" * 5001}).status_code == 422
+
+
+@pytest.fixture
+def guarded(monkeypatch):
+    """Build an app with the guard, using the given allowlist."""
+    def build(value=None):
+        monkeypatch.delenv(local_server.TRUSTED_HOSTS, raising=False)
+        if value is not None:
+            monkeypatch.setenv(local_server.TRUSTED_HOSTS, value)
+        app = FastAPI()
+        local_server.local_only(app)
+
+        @app.api_route("/", methods=["GET", "POST"])
+        def ok():
+            return {"ok": True}
+
+        # The proxy connects to loopback and passes the public Host header through.
+        session = TestClient(app, base_url="http://127.0.0.1:8000")
+        return lambda method="GET", **headers: session.request(
+            method, "/", headers={k.replace("_", "-"): v for k, v in headers.items()}).status_code
+    return build
+
+
+@pytest.mark.parametrize("value", [None, "", " , "])
+def test_only_loopback_is_accepted_by_default(guarded, value):
+    status = guarded(value)
+    assert status() == 200
+    assert status("POST", origin="http://127.0.0.1:8000") == 200
+    for host in ("studio.example.ts.net", "localhost:8000", "127.0.0.1", "127.0.0.1:9000", "192.168.1.5:8000", ""):
+        assert status(host=host) == 403
+    assert status(host="studio.example.ts.net", origin="https://studio.example.ts.net") == 403
+    assert status(host="studio.example.ts.net", x_forwarded_host="127.0.0.1:8000") == 403
+    assert status("POST", origin="https://studio.example.ts.net") == 403
+    assert status("POST", origin="https://127.0.0.1:8000") == 403
+
+
+def test_trusted_host_is_accepted_and_nothing_else(guarded):
+    status = guarded("Studio.example.ts.net, desk.example.ts.net:8443")
+    host = "studio.example.ts.net"
+    assert status() == 200
+    assert status(host=host) == 200
+    assert status(host=host.upper()) == 200
+    assert status("POST", host=host, origin="https://" + host, sec_fetch_site="same-origin") == 200
+    assert status("POST", host="desk.example.ts.net:8443", origin="https://desk.example.ts.net:8443") == 200
+    for other in ("example.ts.net", "a." + host, host + ".example.com", host + ":8443", "desk.example.ts.net"):
+        assert status(host=other) == 403
+    for origin in ("http://" + host, "https://desk.example.ts.net:8443", "https://example.com",
+                   "http://127.0.0.1:8000", "null"):
+        assert status("POST", host=host, origin=origin) == 403
+    assert status("POST", origin="https://" + host) == 403
+    assert status(host=host, sec_fetch_site="cross-site") == 403
+    assert status(host=host, tailscale_funnel_request="?1") == 403
+
+
+@pytest.mark.parametrize("value", [
+    "*", "*.ts.net", "https://studio.example.ts.net", "studio", "localhost", "0.0.0.0", "192.168.1.5:8000",
+    "studio.example.ts.net/", "studio.example.ts.net:", "studio.example.ts.net:0", "studio.example.ts.net:99999",
+    "good.example.ts.net, bad host.ts.net",
+])
+def test_loose_trusted_hosts_stop_startup(guarded, value):
+    with pytest.raises(ValueError, match="exact DNS names"):
+        guarded(value)
