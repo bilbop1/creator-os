@@ -233,7 +233,7 @@ export function TeleprompterOverlay({
   const beatsToRender: { cue?: string; spoken: string; isSlate?: boolean }[] = [];
   if (hookMode === "all" && spokenHooks.length > 1) {
     spokenHooks.forEach((h, idx) => {
-      beatsToRender.push({ isSlate: true, spoken: `Opener 0${idx + 1} — Speak clean` });
+      beatsToRender.push({ isSlate: true, spoken: `Opener 0${idx + 1}: Speak clean` });
       beatsToRender.push({ cue: baseBeats[0]?.cue || "To lens", spoken: h });
     });
     if (baseBeats.length > 1) {
@@ -691,7 +691,7 @@ export function TeleprompterOverlay({
           <button
             type="button"
             data-testid="prompter-record-btn"
-            aria-label={recording ? "Stop recording" : camLive ? "Start recording" : "Camera off — tap to enable"}
+            aria-label={recording ? "Stop recording" : camLive ? "Start recording" : "Camera off, tap to enable"}
             onClick={() => (recording ? stopRec() : startRec())}
             className={cn(
               "flex h-[72px] w-[72px] items-center justify-center rounded-full border-[3.5px] p-1.5 transition-transform active:scale-95",

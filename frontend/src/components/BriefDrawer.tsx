@@ -107,7 +107,7 @@ export function BriefDrawer({
       enqueueOfflineDraft(item.id, item.creator_id, payload);
       setOfflineQueued(true);
       setSaving(false);
-      if (!silent) toast.info("Offline — draft queued locally and will sync on reconnect");
+      if (!silent) toast.info("Offline: draft queued locally and will sync on reconnect");
       return { ...item, ...payload, _offlineQueued: true };
     }
 
@@ -124,7 +124,7 @@ export function BriefDrawer({
       enqueueOfflineDraft(item.id, item.creator_id, payload);
       setOfflineQueued(true);
       if (!silent) {
-        toast.warning("Connection issue — draft queued locally", {
+        toast.warning("Connection issue: draft queued locally", {
           description: err instanceof Error ? err.message : undefined,
         });
       }
@@ -205,7 +205,7 @@ export function BriefDrawer({
                   data-testid="offline-queue-banner"
                   className="rounded-xl border border-amber-500/40 bg-amber-500/12 px-3.5 py-2 text-xs font-semibold text-amber-800 dark:text-amber-300"
                 >
-                  Offline draft queued locally — will sync automatically when reconnected.
+                  Offline draft queued locally, will sync automatically when reconnected.
                 </div>
               )}
 

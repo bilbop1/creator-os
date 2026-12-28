@@ -39,12 +39,12 @@ export interface ShootItem {
   duration_max_sec: number;
   estimated_spoken_sec: number;
   wpm: number;
-  /** ONLY the punchy native video on-screen hook line — NEVER stiff spoken scripts! */
+  /** ONLY the punchy native video on-screen hook line, NEVER stiff spoken scripts! */
   hook: string;
   /** Spoken opening variations for the teleprompter carousel */
   modular_hooks: string[];
   skim_brief: string[];
-  /** Natural spoken cues & beats for the teleprompter — NEVER copied as captions! */
+  /** Natural spoken cues & beats for the teleprompter, NEVER copied as captions! */
   beats: ScriptBeat[];
   script_text: string;
   shot_directions: string;
